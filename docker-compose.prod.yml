@@ -1,0 +1,14 @@
+version: "3.8"
+
+services:
+  app:
+    environment:
+      - NODE_ENV=production
+    # Remove port mapping in production (use reverse proxy)
+    # ports: []
+    restart: always
+
+  mongo:
+    # In production, you might want to use a managed database service
+    # Comment out this service and update MONGODB_URI in app service
+    restart: always

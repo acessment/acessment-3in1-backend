@@ -1,0 +1,52 @@
+name: Deploy to Fly.io on Release Branch
+
+on:
+  push:
+    branches:
+      - 'release-uat'
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment: uat
+  
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Fly.io Docker registry
+        run: |
+          echo $FLY_API_TOKEN | docker login registry.fly.io -u x --password-stdin
+
+      - name: Build Docker image
+        env: 
+            FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+            FLY_APP_NAME: ${{ secrets.FLY_APP_NAME }}
+            FLY_IMAGE_REPO: ${{ secrets.FLY_IMAGE_REPO }}
+            # Add all your app environment variables here, e.g.:
+            NODE_ENV: uat
+            MONGODB_URI: ${{ secrets.MONGODB_URI }}
+            AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+            AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+            S3_BUCKET_NAME: ${{ env.S3_BUCKET_NAME }}
+            FIREBASE_PRIVATE_KEY: ${{ secrets.FIREBASE_PRIVATE_KEY }}
+            CLIENT_DOMAIN: ${{ secrets.CLIENT_DOMAIN }}
+        run: |
+          docker build --build-arg NODE_ENV=production -t $FLY_IMAGE_REPO:$GITHUB_SHA .
+
+      - name: Push Docker image
+        run: |
+          docker push $FLY_IMAGE_REPO:$GITHUB_SHA
+
+      - name: Deploy to Fly.io
+        uses: superfly/flyctl-actions@1.4
+        with:
+          args: deploy --image $FLY_IMAGE_REPO:$GITHUB_SHA --app $FLY_APP_NAME --detach
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          # Pass environment variables to Fly.io
+          # MONGO_URI: ${{ secrets.MONGO_URI }}
+          # JWT_SECRET: ${{ secrets.JWT_SECRET }}
